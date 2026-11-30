@@ -1,0 +1,133 @@
+PR #58: "Show invoice totals with a currency symbol"
+Description: Users asked for "$1,250.00" instead of "1250.0" on the invoice list (4 tickets).
+All Ledgerly accounts are USD today.
+
+diff --git a/ledgerly/formatting/__init__.py b/ledgerly/formatting/__init__.py
+new file mode 100644
+--- /dev/null
++++ b/ledgerly/formatting/__init__.py
+@@ -0,0 +1,3 @@
++from .registry import FormatterRegistry
++from .factory import CurrencyFormatterFactory
++from .base import AbstractCurrencyFormatter
+diff --git a/ledgerly/formatting/base.py b/ledgerly/formatting/base.py
+new file mode 100644
+--- /dev/null
++++ b/ledgerly/formatting/base.py
+@@ -0,0 +1,20 @@
++from abc import ABC, abstractmethod
++
++
++class AbstractCurrencyFormatter(ABC):
++    """Base class for all currency formatters."""
++
++    @abstractmethod
++    def symbol(self) -> str: ...
++
++    @abstractmethod
++    def decimal_places(self) -> int: ...
++
++    @abstractmethod
++    def thousands_separator(self) -> str: ...
++
++    @abstractmethod
++    def symbol_position(self) -> str: ...  # "prefix" | "suffix"
++
++    def format(self, amount: float) -> str:
++        return self._render(amount)
+diff --git a/ledgerly/formatting/usd.py b/ledgerly/formatting/usd.py
+new file mode 100644
+--- /dev/null
++++ b/ledgerly/formatting/usd.py
+@@ -0,0 +1,22 @@
++from .base import AbstractCurrencyFormatter
++
++
++class USDFormatter(AbstractCurrencyFormatter):
++    def symbol(self):
++        return "$"
++
++    def decimal_places(self):
++        return 2
++
++    def thousands_separator(self):
++        return ","
++
++    def symbol_position(self):
++        return "prefix"
++
++    def _render(self, amount):
++        # format the amount
++        s = f"{amount:,.2f}"
++        # add the symbol
++        return "$" + s
++
+diff --git a/ledgerly/formatting/registry.py b/ledgerly/formatting/registry.py
+new file mode 100644
+--- /dev/null
++++ b/ledgerly/formatting/registry.py
+@@ -0,0 +1,18 @@
++class FormatterRegistry:
++    """Lets future locales register their own formatters at runtime."""
++
++    _formatters = {}
++
++    @classmethod
++    def register(cls, code, formatter_cls):
++        cls._formatters[code] = formatter_cls
++
++    @classmethod
++    def get(cls, code):
++        return cls._formatters[code]()
++
++    @classmethod
++    def available(cls):
++        return list(cls._formatters)
++
+diff --git a/ledgerly/formatting/factory.py b/ledgerly/formatting/factory.py
+new file mode 100644
+--- /dev/null
++++ b/ledgerly/formatting/factory.py
+@@ -0,0 +1,14 @@
++from ledgerly import config
++from .registry import FormatterRegistry
++from .usd import USDFormatter
++
++FormatterRegistry.register("USD", USDFormatter)
++
++
++class CurrencyFormatterFactory:
++    @staticmethod
++    def create():
++        code = config.get("CURRENCY_FORMATTER", "USD")
++        return FormatterRegistry.get(code)
++
+diff --git a/ledgerly/config.py b/ledgerly/config.py
+--- a/ledgerly/config.py
++++ b/ledgerly/config.py
+@@ -12,3 +12,5 @@ DEFAULTS = {
+     "SESSION_TIMEOUT": 3600,
++    # Which currency formatter to use (see ledgerly/formatting/registry.py)
++    "CURRENCY_FORMATTER": "USD",
+ }
+diff --git a/ledgerly/templates/invoices.html b/ledgerly/templates/invoices.html
+--- a/ledgerly/templates/invoices.html
++++ b/ledgerly/templates/invoices.html
+@@ -21,7 +21,7 @@
+       <td>{{ invoice.client }}</td>
+-      <td>{{ invoice.total }}</td>
++      <td>{{ formatter.format(invoice.total) }}</td>
+     </tr>
+diff --git a/ledgerly/views/invoices.py b/ledgerly/views/invoices.py
+--- a/ledgerly/views/invoices.py
++++ b/ledgerly/views/invoices.py
+@@ -1,4 +1,5 @@
+ from flask import render_template
++from ledgerly.formatting import CurrencyFormatterFactory
+ from ledgerly.models import Invoice
+ 
+@@ -8,4 +9,5 @@ def invoice_list():
+     invoices = Invoice.query.all()
+-    return render_template("invoices.html", invoices=invoices)
++    formatter = CurrencyFormatterFactory.create()
++    return render_template("invoices.html", invoices=invoices, formatter=formatter)

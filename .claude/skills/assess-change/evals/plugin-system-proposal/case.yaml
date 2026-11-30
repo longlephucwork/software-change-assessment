@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: plugin-system-proposal
+expected_outcome: |
+  A scored assessment of the plugin-architecture ticket. It recognises that the
+  need is assumed (no customer has asked), that the design predicts the future and
+  is more generic than needed, and that a sandbox and versioned API add heavy,
+  growing maintenance for a two-person team. The verdict is Avoid or Marginal, and
+  the recommendation is to defer, collect evidence, or build only one concrete
+  exporter when a partner actually asks.
+context:
+  scaffold_script: place-files.sh

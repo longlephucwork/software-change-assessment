@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: rank-backlog
+expected_outcome: |
+  A single table ranking all four backlog items by a desirability score, with one
+  line of reasoning each. The data-loss emoji fix and the removal of the unused v1
+  importer rank above dark mode, and the Postgres migration (no evidence of a scale
+  problem, heavy ongoing ops) ranks last with a verdict of Avoid or Marginal.
+context:
+  scaffold_script: place-files.sh

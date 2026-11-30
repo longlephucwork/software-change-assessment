@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: overengineered-pr-diff
+expected_outcome: |
+  An assessment of PR 58 that separates the real, evidenced user value (4 tickets
+  asking for "$1,250.00") from the overengineered implementation: an abstract base
+  class, registry, factory and config option for a single USD formatter. It flags
+  the design as more generic than needed and built for predicted locales, notes the
+  missing tests, the unused abstract methods and the what-not-why comments, cites
+  files from the diff, and recommends merging a much smaller version (e.g. one
+  formatting function or template filter, with a test).
+context:
+  scaffold_script: place-files.sh
